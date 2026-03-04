@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Animated Turn-Based Voting</title>
+<style>
+body {
+    background: #111;
+    color: #f5f5f5;
+    font-family: Arial, Helvetica, sans-serif;
+    text-align: center;
+}
+
+h1 {
+    letter-spacing: 4px;
+    margin-top: 30px;
+}
+
+.container {
+    width: 750px;
+    margin: 40px auto;
+    padding: 30px;
+    background: #1a1a1a;
+    border: 2px solid #333;
+    border-radius: 8px;
+}
+
+.hidden {
+    display: none;
+}
+
+.player-options {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin: 20px 0;
+    flex-wrap: wrap;
+}
+
+.player-box {
+    padding: 15px 20px;
+    border: 2px solid #444;
+    background: #222;
+    cursor: pointer;
+    transition: 0.3s;
+    min-width: 70px;
+}
+
+.player-box:hover {
+    background: #333;
+}
+
+.selected {
+    background: #ff3b3b;
+    border-color: #ff3b3b;
+    color: white;
+}
+
+button {
+    padding: 10px 20px;
+    background: #222;
+    border: 1px solid #444;
+    color: white;
+    cursor: pointer;
+    transition: 0.3s;
+    margin: 5px;
+}
+
+button:hover {
+    background: #333;
+    transform: scale(1.05);
+}
+
+.row {
+    padding: 10px;
+    border-bottom: 1px solid #333;
+    text-align: left;
+    opacity: 0;
+}
+
+.fade-in {
+    animation: fadeIn 0.6s forwards;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.eliminated {
+    color: #ff3b3b;
+    font-weight: bold;
+    font-size: 22px;
+    margin-top: 20px;
+    animation: pulse 1s infinite alternate;
+}
+
+@keyframes pulse {
+    from { opacity: 0.6; }
+    to { opacity: 1; }
+}
+</style>
+</head>
+
+<body>
+
+<h1>FINAL VOTES</h1>
+
+<button onclick="resetEntireGame()">New Voting</button>
+
+<div class="container">
+
+<div id="votingSection">
+    <h2 id="currentVoter"></h2>
+    <div class="player-options" id="playerOptions"></div>
+    <button onclick="submitVote()">Submit Vote</button>
+</div>
+
+<div id="hiddenScreen" class="hidden">
+    <h2>Pass to Next Player</h2>
+    <button onclick="nextTurn()">Next Player</button>
+</div>
+
+<h2 id="countdown"></h2>
+
+<div id="results" class="hidden"></div>
+
+</div>
+
+<script>
+let players = ["2261","2262","2263","2264","2265","2266","2267"];
+let activePlayers = [...players];
+let votes = {};
+let currentIndex = 0;
+let selectedPlayer = null;
+let countdownTime = 5;
+let countdownInterval;
+
+function initializeVotes() {
+    votes = {};
+    activePlayers.forEach(p => votes[p] = 0);
+}
+
+function loadVoter() {
+    selectedPlayer = null;
+
+    if (activePlayers.length === 1) {
+        declareWinner();
+        return;
+    }
+
+    const voter = activePlayers[currentIndex];
+    document.getElementById("currentVoter").innerText =
+        "Player " + voter + " - Cast Your Vote";
+
+    const container = document.getElementById("playerOptions");
+    container.innerHTML = "";
+
+    // SELF-VOTING ENABLED HERE
+    activePlayers.forEach(player => {
+
+        const box = document.createElement("div");
+        box.className = "player-box";
+        box.innerText = player;
+
+        box.onclick = () => {
+            document.querySelectorAll(".player-box")
+                .forEach(b => b.classList.remove("selected"));
+            box.classList.add("selected");
+            selectedPlayer = player;
+        };
+
+        container.appendChild(box);
+
+    });
+}
+
+function submitVote() {
+    if (!selectedPlayer) {
+        alert("Select a player first!");
+        return;
+    }
+
+    votes[selectedPlayer]++;
+    document.getElementById("votingSection").classList.add("hidden");
+    document.getElementById("hiddenScreen").classList.remove("hidden");
+}
+
+function nextTurn() {
+    currentIndex++;
+
+    if (currentIndex >= activePlayers.length) {
+        document.getElementById("hiddenScreen").classList.add("hidden");
+        startCountdown();
+    } else {
+        document.getElementById("hiddenScreen").classList.add("hidden");
+        document.getElementById("votingSection").classList.remove("hidden");
+        loadVoter();
+    }
+}
+
+function startCountdown() {
+    countdownTime = 5;
+    countdownInterval = setInterval(() => {
+        document.getElementById("countdown").innerText =
+            "Revealing in " + countdownTime + "...";
+        countdownTime--;
+
+        if (countdownTime < 0) {
+            clearInterval(countdownInterval);
+            document.getElementById("countdown").innerText = "";
+            showResults();
+        }
+    }, 1000);
+}
+
+function showResults() {
+    const resultsDiv = document.getElementById("results");
+    resultsDiv.innerHTML = "";
+    resultsDiv.classList.remove("hidden");
+
+    let maxVotes = 0;
+    let eliminatedPlayers = [];
+
+    for (let player in votes) {
+        if (votes[player] > maxVotes) {
+            maxVotes = votes[player];
+        }
+    }
+
+    let delay = 0;
+
+    for (let player in votes) {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerText = player + " - " + votes[player] + " votes";
+        resultsDiv.appendChild(row);
+
+        setTimeout(() => {
+            row.classList.add("fade-in");
+        }, delay);
+
+        delay += 400;
+
+        if (votes[player] === maxVotes && maxVotes > 0) {
+            eliminatedPlayers.push(player);
+        }
+    }
+
+    setTimeout(() => {
+
+        if (eliminatedPlayers.length === 1) {
+
+            const eliminated = eliminatedPlayers[0];
+
+            const resultText = document.createElement("div");
+            resultText.className = "eliminated";
+            resultText.innerText = eliminated + " WAS ELIMINATED";
+            resultsDiv.appendChild(resultText);
+
+            activePlayers = activePlayers.filter(p => p !== eliminated);
+
+        } else {
+            const resultText = document.createElement("div");
+            resultText.className = "eliminated";
+            resultText.innerText = "Tie – Revote!";
+            resultsDiv.appendChild(resultText);
+        }
+
+        setTimeout(startNewRound, 3000);
+
+    }, delay + 500);
+}
+
+function startNewRound() {
+
+    if (activePlayers.length === 1) {
+        declareWinner();
+        return;
+    }
+
+    currentIndex = 0;
+    initializeVotes();
+    document.getElementById("results").classList.add("hidden");
+    document.getElementById("results").innerHTML = "";
+    document.getElementById("votingSection").classList.remove("hidden");
+    loadVoter();
+}
+
+function declareWinner() {
+    const resultsDiv = document.getElementById("results");
+    resultsDiv.classList.remove("hidden");
+    resultsDiv.innerHTML =
+        "<div class='eliminated'>" +
+        activePlayers[0] + " WINS THE GAME!</div>";
+
+    document.getElementById("votingSection").classList.add("hidden");
+}
+
+function resetEntireGame() {
+    activePlayers = [...players];
+    currentIndex = 0;
+    initializeVotes();
+    document.getElementById("results").classList.add("hidden");
+    document.getElementById("results").innerHTML = "";
+    document.getElementById("votingSection").classList.remove("hidden");
+    document.getElementById("hiddenScreen").classList.add("hidden");
+    document.getElementById("countdown").innerText = "";
+    loadVoter();
+}
+
+initializeVotes();
+loadVoter();
+</script>
+
+</body>
+</html>
